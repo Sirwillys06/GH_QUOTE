@@ -24,8 +24,9 @@ final class Models {
   enum Status { DRAFT, PENDING, APPROVED, REJECTED }
   enum CommissionStatus { NONE, PROJECTED, PAYABLE, PAID, CANCELLED }
   record Event(String name, String venue, String city, LocalDate date) {}
+  record Presentation(String currency, String exchangeRate, boolean unified, String unifiedTitle) {}
   record QuoteInput(String clientId, Event event, String introduction, List<ItemInput> items,
-                    String salesperson, String vatRate, String advanceRate, Integer validityDays, String terms) {}
+                    String salesperson, String vatRate, String advanceRate, Integer validityDays, String terms, Presentation presentation) {}
   @Document("cotizaciones")
   record Quote(@Id String id, @Indexed(unique=true,sparse=true) Long number, Client client, Event event,
                String introduction, List<Item> items, String salesperson,
@@ -33,7 +34,7 @@ final class Models {
                @Field(targetType=FieldType.DECIMAL128) BigDecimal advanceRate,
                int validityDays, String terms, Totals totals, Status status, CommissionStatus commissionStatus,
                String createdBy, String updatedBy, Instant createdAt, Instant updatedAt, Instant issuedAt,
-               List<Audit> audit, CompanySnapshot company) {}
+               List<Audit> audit, CompanySnapshot company, Presentation presentation) {}
   record CompanySnapshot(String companyName, String companyTaxId, String email, String phone, String address) {}
   record Audit(Instant at, String username, String action) {}
   @Document("configuracion")

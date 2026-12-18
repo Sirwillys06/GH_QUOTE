@@ -21,6 +21,8 @@ class QuoteService {
     BigDecimal vat=QuoteCalculator.rate(in.vatRate()==null?conf.defaultVat():in.vatRate());
     BigDecimal advance=QuoteCalculator.rate(in.advanceRate()==null?conf.defaultAdvance():in.advanceRate());
     var total=QuoteCalculator.totals(items,vat,advance);
+    var presentation=CommercialPresentation.normalize(in.presentation());
+    CommercialPresentation.calculate(items,vat,advance,presentation);
     String sales=clean(in.salesperson());
     if(total.commission()>0&&sales.isBlank())throw new IllegalArgumentException("Identifica al beneficiario de la comisión");
     int validity=in.validityDays()==null?conf.validityDays():in.validityDays();
@@ -29,7 +31,7 @@ class QuoteService {
     Instant now=Instant.now();
     return new Quote(old==null?null:old.id(),null,client,in.event(),clean(in.introduction()),items,sales,vat,advance,validity,in.terms()==null?conf.terms():in.terms(),total,Status.DRAFT,
       total.commission()==0?CommissionStatus.NONE:CommissionStatus.PROJECTED,old==null?author:old.createdBy(),author,old==null?now:old.createdAt(),now,null,
-      audit(old,author,old==null?"Borrador creado":"Borrador actualizado"),null);
+      audit(old,author,old==null?"Borrador creado":"Borrador actualizado"),null,presentation);
   }
   synchronized Quote save(QuoteInput in, String id, String user){return quotes.save(draft(in,id==null?null:find(id),user));}
   synchronized Quote issue(String id,String user){
@@ -57,7 +59,7 @@ class QuoteService {
     return quotes.save(copy(q,q.number(),q.status(),target,q.company(),user,"Comisión: "+target));
   }
   Quote copy(Quote q,Long num,Status status,CommissionStatus commission,CompanySnapshot company,String user,String action){
-    return new Quote(q.id(),num,q.client(),q.event(),q.introduction(),q.items(),q.salesperson(),q.vatRate(),q.advanceRate(),q.validityDays(),q.terms(),q.totals(),status,commission,q.createdBy(),user,q.createdAt(),Instant.now(),q.issuedAt()==null && num!=null?Instant.now():q.issuedAt(),audit(q,user,action),company);
+    return new Quote(q.id(),num,q.client(),q.event(),q.introduction(),q.items(),q.salesperson(),q.vatRate(),q.advanceRate(),q.validityDays(),q.terms(),q.totals(),status,commission,q.createdBy(),user,q.createdAt(),Instant.now(),q.issuedAt()==null && num!=null?Instant.now():q.issuedAt(),audit(q,user,action),company,q.presentation());
   }
   static List<Audit> audit(Quote q,String user,String action){var list=new ArrayList<Audit>();if(q!=null)list.addAll(q.audit());list.add(new Audit(Instant.now(),user,action));return List.copyOf(list);}
   static String clean(String value){return value==null?"":value.trim();}

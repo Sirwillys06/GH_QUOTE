@@ -36,18 +36,43 @@ public class AiExtractionSmoke {
         check(request.path("text").path("format").path("strict").asBoolean());
         var raw=m.createObjectNode().put("status","completed");
         raw.putArray("output").addObject().putArray("content").addObject().put("type","output_text").put("text","""
-            {"items":[{"description":"Stand","quantity":2,"baseUnitPrice":1000000,"evidence":"p1","warning":""},
-            {"description":"Counter","quantity":null,"baseUnitPrice":null,"evidence":"p2","warning":"Ilegible"},
-            {"description":"Lámpara","quantity":0,"baseUnitPrice":-1,"evidence":"p2","warning":""}],"warnings":["Revisar página 2"]}
+            {"items":[
+            {"description":"Pared de fondo, 4,00 m × 2,40 m, en estructura con banner impreso.","quantity":null,"quantityStatus":"IMPLICIT_ONE","unitPrice":null,"lineTotal":1152000,"evidence":"p1","warning":""},
+            {"description":"Reflectores de luz cálida.","quantity":6,"quantityStatus":"EXPLICIT","unitPrice":null,"lineTotal":360000,"evidence":"p1","warning":""},
+            {"description":"Conjunto: una mesa alta y dos sillas altas.","quantity":null,"quantityStatus":"IMPLICIT_ONE","unitPrice":null,"lineTotal":450000,"evidence":"p1","warning":""},
+            {"description":"Counter","quantity":null,"quantityStatus":"UNCLEAR","unitPrice":null,"lineTotal":500000,"evidence":"p2","warning":"Ilegible"},
+            {"description":"Lámpara","quantity":0,"quantityStatus":"EXPLICIT","unitPrice":-1,"lineTotal":null,"evidence":"p2","warning":""},
+            {"description":"Poltronas","quantity":5,"quantityStatus":"EXPLICIT","unitPrice":250000,"lineTotal":1250000,"evidence":"p2","warning":""},
+            {"description":"Partida no divisible","quantity":3,"quantityStatus":"EXPLICIT","unitPrice":null,"lineTotal":100000,"evidence":"p2","warning":""},
+            {"description":"Partida inconsistente","quantity":2,"quantityStatus":"EXPLICIT","unitPrice":100000,"lineTotal":250000,"evidence":"p2","warning":""},
+            {"description":"Transporte","quantity":null,"quantityStatus":"IMPLICIT_ONE","unitPrice":null,"lineTotal":null,"evidence":"p2","warning":""}],"warnings":["Revisar página 2"],"writtenSubtotal":null}
             """);
         var result=s.parse(raw.toString());
-        check(result.items().size()==3&&result.items().get(0).baseUnitPrice()==1000000L);
-        check(result.items().get(1).quantity()==null&&result.items().get(1).baseUnitPrice()==null);
-        check(result.items().get(2).quantity()==null&&result.items().get(2).baseUnitPrice()==null);
+        check(result.items().size()==9);
+        check(result.items().get(0).quantity()==1&&result.items().get(0).baseUnitPrice()==1152000L);
+        check(result.items().get(1).quantity()==6&&result.items().get(1).baseUnitPrice()==60000L);
+        check(result.items().get(2).quantity()==1&&result.items().get(2).baseUnitPrice()==450000L);
+        check(result.items().get(3).quantity()==null&&result.items().get(3).baseUnitPrice()==null);
+        check(result.items().get(4).quantity()==null&&result.items().get(4).baseUnitPrice()==null);
+        check(result.items().get(5).baseUnitPrice()==250000L);
+        check(result.items().get(6).baseUnitPrice()==null);
+        check(result.items().get(7).baseUnitPrice()==null);
+        check(result.items().get(8).quantity()==1&&result.items().get(8).baseUnitPrice()==null);
+        // Cotización simplificada: total exacto de dos partidas y discrepancia.
+        String full=raw.path("output").get(0).path("content").get(0).path("text").asText();
+        var partial=(com.fasterxml.jackson.databind.node.ObjectNode)m.readTree(full);
+        var rows=partial.putArray("items");
+        rows.add(m.readTree(full).path("items").get(0));rows.add(m.readTree(full).path("items").get(1));
+        partial.putArray("warnings");partial.put("writtenSubtotal",1512000);
+        ((com.fasterxml.jackson.databind.node.ObjectNode)raw.path("output").get(0).path("content").get(0)).put("text",partial.toString());
+        check(s.parse(raw.toString()).warnings().isEmpty());
+        partial.put("writtenSubtotal",1512001);
+        ((com.fasterxml.jackson.databind.node.ObjectNode)raw.path("output").get(0).path("content").get(0)).put("text",partial.toString());
+        check(s.parse(raw.toString()).warnings().size()==1);
         try{s.request(List.of(file("fake.pdf",new byte[]{1,2,3})));throw new AssertionError();}catch(IllegalArgumentException expected){}
         try{s.parse("{\"status\":\"incomplete\"}");throw new AssertionError();}catch(AiExtractionService.AiFailure expected){}
         try{s.parse("{\"status\":\"completed\",\"output\":[{\"content\":[{\"type\":\"refusal\"}]}]}");throw new AssertionError();}catch(AiExtractionService.AiFailure expected){}
         try{s.extract(List.of(file("page.png",png)));throw new AssertionError();}catch(AiExtractionService.AiFailure expected){check(expected.status==503);}
-        System.out.println("OK: formato de solicitud, PDF multipágina, campos nulos, valores inválidos, archivos inválidos, extracción incompleta, rechazo y clave ausente.");
+        System.out.println("OK: solicitud, cantidad implícita 1, conjuntos, división exacta, precios inconsistentes, campos nulos, subtotal, PDF multipágina y errores.");
     }
 }

@@ -1,17 +1,18 @@
 import {useEffect,useState} from 'react';
 
-type Item={description:string,quantity:number|null,baseUnitPrice:number|null,evidence:string,warning:string};
-type Result={items:Item[],warnings:string[]};
+type Item={description:string,quantity:number|null,baseUnitPrice:number|null,evidence:string,warning:string,quantityOrigin?:string,sourceLineTotal?:number|null,sourceUnitPrice?:number|null};
+type Result={items:Item[],warnings:string[],writtenSubtotal?:number|null};
 type Line={description:string,quantity:number,baseUnitPrice:number,commissionRate:string};
 type Props={request:<T>(path:string,options?:RequestInit)=>Promise<T>,onApply:(items:Line[])=>void,capacity:number};
 const MAX_FILE=10*1024*1024,MAX_TOTAL=20*1024*1024;
 const valid=(i:Item)=>i.description.trim().length>0&&i.description.length<=10000&&i.quantity!==null&&Number.isInteger(i.quantity)&&i.quantity>=1&&i.quantity<=10000&&i.baseUnitPrice!==null&&Number.isSafeInteger(i.baseUnitPrice)&&i.baseUnitPrice>=0&&i.baseUnitPrice<=100000000000;
 const numberOrNull=(s:string)=>s.trim()===''?null:Number(s);
-const cop=(n:number)=>new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:0}).format(n);
+const cop=(n:number|bigint)=>new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:0}).format(n);
 
 export default function AiImport({request,onApply,capacity}:Props){
  const [enabled,setEnabled]=useState<boolean|null>(null),[files,setFiles]=useState<File[]>([]),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[result,setResult]=useState<Result|null>(null),[checked,setChecked]=useState<boolean[]>([]),[message,setMessage]=useState('');
  useEffect(()=>{let active=true;request<{enabled:boolean}>('/ai/status').then(r=>{if(active)setEnabled(r.enabled)}).catch(()=>{if(active)setError('No se pudo consultar la disponibilidad de la IA.')});return()=>{active=false}},[request]);
+ const reviewedSubtotal=result&&result.items.length&&result.items.every(valid)?result.items.reduce((sum,i)=>sum+BigInt(i.quantity!)*BigInt(i.baseUnitPrice!),0n):null;
  const reset=()=>{setResult(null);setChecked([]);setMessage('');setConsent(false);setError('')};
  function add(newFiles:File[]){
    const next=[...files,...newFiles];reset();
@@ -34,8 +35,8 @@ export default function AiImport({request,onApply,capacity}:Props){
    setMessage(result.items.length+' partidas agregadas. Ya puedes asignar comisiones y revisar el total.');
    setResult(null);setChecked([]);setFiles([]);setConsent(false)
  }
- return <section className="panel ai-box">
-  <div className="section-head"><div><h2>Digitalizar cotización con IA</h2><p>Sube fotografías de las hojas manuscritas o un PDF de varias páginas.</p></div><span className="internal">{enabled===true?'IA disponible':enabled===false?'Sin configurar':'Consultando…'}</span></div>
+ return <section id="digitalizar" className="panel ai-box">
+  <div className="section-head"><div><h2>Digitalizar cotización con IA</h2><p>Sube tus cotizaciones manuscritas: la IA extrae los valores y redacta las partidas con lenguaje técnico-comercial.</p></div><span className="internal">{enabled===true?'IA disponible':enabled===false?'Sin configurar':'Consultando…'}</span></div>
   {enabled===false&&<p className="notice">Configura OPENAI_API_KEY en el archivo .env, carga las variables y reinicia el backend. Puedes seguir cotizando manualmente.</p>}
   {error&&<p className="error" role="alert">{error}</p>}{message&&<p className="success" role="status">{message}</p>}
   <div className="ai-upload"><label>Archivos (PDF, JPG, PNG, WEBP)<input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" disabled={busy||!!result} onChange={e=>{add(Array.from(e.target.files||[]));e.target.value=''}}/></label><small>Hasta 10 archivos, 20 páginas y 20 MB en total.</small></div>
@@ -44,11 +45,12 @@ export default function AiImport({request,onApply,capacity}:Props){
   {result&&<div className="ai-review">
     <div className="section-head"><div><h3>Revisión de extracción</h3><p>{result.items.length} partidas · {checked.filter(Boolean).length} verificadas. Compara cada una con el original.</p></div><button type="button" className="secondary" onClick={reset}>Descartar extracción</button></div>
     {!!result.warnings.length&&<div className="notice"><strong>Observaciones de la IA</strong><ul>{result.warnings.map((w,i)=><li key={i}>{w}</li>)}</ul></div>}
+    {result.writtenSubtotal!=null&&<div className={reviewedSubtotal===null?'notice':reviewedSubtotal===BigInt(result.writtenSubtotal)?'success':'notice'}><strong>Subtotal escrito: {cop(result.writtenSubtotal)}</strong>{reviewedSubtotal!==null&&<p>Subtotal de las partidas revisadas: {cop(reviewedSubtotal)} · {reviewedSubtotal===BigInt(result.writtenSubtotal)?'Coincide con el documento.':'No coincide con el documento. Comprueba los precios y cantidades.'}</p>}{reviewedSubtotal===null&&<p>Completa los campos pendientes para comparar.</p>}</div>}
     {!result.items.length&&<p className="notice">No se encontraron partidas. Prueba fotografías más claras o agrega los ítems manualmente.</p>}
     {!!result.items.length&&<div className="table-scroll"><table className="ai-table"><thead><tr><th>Partida / origen</th><th>Cantidad</th><th>Precio unitario base</th><th>Revisión</th><th/></tr></thead><tbody>{result.items.map((item,i)=><tr key={i}>
-      <td><textarea rows={3} aria-label={'Descripción extraída '+(i+1)} value={item.description} onChange={e=>update(i,{description:e.target.value})}/><small>{item.evidence}</small>{item.warning&&<p className="ai-warning">{item.warning}</p>}</td>
-      <td><input type="number" min={1} max={10000} step={1} placeholder="Indicar" aria-label={'Cantidad extraída '+(i+1)} value={item.quantity??''} onChange={e=>update(i,{quantity:numberOrNull(e.target.value)})}/></td>
-      <td><input type="number" min={0} max={100000000000} step={1} placeholder="Indicar" aria-label={'Precio extraído '+(i+1)} value={item.baseUnitPrice??''} onChange={e=>update(i,{baseUnitPrice:numberOrNull(e.target.value)})}/>{valid(item)&&<small>Total base: {cop(item.quantity!*item.baseUnitPrice!)}</small>}</td>
+      <td><textarea rows={3} aria-label={'Descripción extraída '+(i+1)} value={item.description} onChange={e=>update(i,{description:e.target.value})}/><small>Original: {item.evidence}</small>{item.warning&&<p className="ai-warning">{item.warning}</p>}</td>
+      <td><input type="number" min={1} max={10000} step={1} placeholder="Indicar" aria-label={'Cantidad extraída '+(i+1)} value={item.quantity??''} onChange={e=>update(i,{quantity:numberOrNull(e.target.value)})}/>{item.quantityOrigin==='IMPLICIT_ONE'&&<small>Cantidad inicial: 1 por convención GH STAND.</small>}</td>
+      <td><input type="number" min={0} max={100000000000} step={1} placeholder="Indicar" aria-label={'Precio extraído '+(i+1)} value={item.baseUnitPrice??''} onChange={e=>update(i,{baseUnitPrice:numberOrNull(e.target.value)})}/>{item.sourceLineTotal!=null&&<small>Total escrito: {cop(item.sourceLineTotal)}</small>}{item.sourceUnitPrice!=null&&<small>Unitario escrito: {cop(item.sourceUnitPrice)}</small>}{valid(item)&&<small>Total base: {cop(item.quantity!*item.baseUnitPrice!)}</small>}{valid(item)&&item.sourceLineTotal!=null&&(item.quantity! * item.baseUnitPrice!) !== item.sourceLineTotal&&<p className="ai-warning">El total difiere del documento.</p>}</td>
       <td><label className="ai-check"><input type="checkbox" disabled={!valid(item)} checked={checked[i]||false} onChange={e=>setChecked(old=>old.map((v,j)=>i===j?e.target.checked:v))}/> Verificada</label></td>
       <td><button type="button" className="danger small" onClick={()=>remove(i)} aria-label={'Descartar partida '+(i+1)}>×</button></td>
     </tr>)}</tbody></table></div>}
