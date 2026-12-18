@@ -46,75 +46,90 @@ class PdfService {
     String currency=t.options().currency();
     StringBuilder b=new StringBuilder("""
       <html xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="UTF-8"/><style>
-      @page {size:Letter;margin:18mm 15mm 17mm;
-        @top-left {content:"GH STAND  /  PROPUESTA COMERCIAL";font:8pt sans-serif;color:#69635d;}
-        @top-right {content:"COT-""").append(q.number()).append("""
-      ";font:8pt sans-serif;color:#69635d;}
+      @page {size:Legal;margin:17mm 15mm 18mm;
+        @top-left {content:"GH STAND  /  COTIZACIÓN";font:8pt sans-serif;color:#6c6863;}
+        @top-right {content:"N.º """ ).append(q.number()).append("""
+      ";font:8pt sans-serif;color:#6c6863;}
         @bottom-left {content:"www.ghstand.com.co";font:8pt sans-serif;color:#6c6863;}
         @bottom-right {content:"Página " counter(page) " de " counter(pages);font:8pt sans-serif;color:#6c6863;}
       }
       @page :first {@top-left {content:normal;} @top-right {content:normal;}}
-      body {margin:0;color:#201d1e;font:10pt sans-serif;line-height:1.42;}
-      h1,h2,h3,p {margin:0;} h2 {font-size:13pt;margin:14pt 0 7pt;page-break-after:avoid;}
-      .muted {color:#69635d;font-size:9pt;} .label {color:#69635d;font-size:8pt;font-weight:bold;letter-spacing:.4pt;text-transform:uppercase;}
+      body {margin:0;color:#201d1e;font:9.4pt sans-serif;line-height:1.35;}
+      h1,h2,h3,p {margin:0;} h2 {font-size:10.4pt;margin:13pt 0 7pt;page-break-after:avoid;}
+      .muted {color:#69635d;font-size:8.5pt;} .label {color:#8b6300;font-weight:bold;}
       table {border-collapse:collapse;width:100%;table-layout:fixed;}
-      .mast {border-bottom:3pt solid #fec22b;margin-bottom:13pt;} .mast td {vertical-align:middle;padding:0 0 12pt;}
-      .logo {width:174pt;height:auto;} .mast-title {text-align:right;} .mast-title h1 {font-size:24pt;letter-spacing:-.7pt;line-height:1.12;margin:3pt 0 5pt;}
-      .doc-number {font-size:15pt;font-weight:bold;}
-      .info {background:#f7f6f3;margin-bottom:12pt;border:1pt solid #e8e5dd;}
-      .info td {width:50%;vertical-align:top;padding:10pt 12pt;}
-      .info td+td {border-left:1pt solid #e8e5dd;}
-      .info strong {font-size:11pt;} .info p {margin:3pt 0;word-wrap:break-word;}
-      .intro {margin:0 0 11pt;word-wrap:break-word;}
-      .section-banner {font-size:12pt;font-weight:bold;margin:12pt 0 7pt;page-break-after:avoid;}
-      .section-banner .currency {font-size:8pt;color:#69635d;font-weight:normal;}
+      .mast {border-bottom:1.5pt solid #fec22b;margin-bottom:15pt;} .mast td {vertical-align:middle;padding:0 0 10pt;}
+      .logo {width:177pt;height:auto;} .mast-title {text-align:right;} 
+      .slogan {font-size:12pt;font-weight:bold;letter-spacing:.35pt;}
+      .info {margin-bottom:10pt;} .info>tbody>tr>td {vertical-align:top;}
+      .buyer {width:52%;padding-right:12pt;} .buyer strong {font-size:12pt;} .buyer p {margin:2pt 0;word-wrap:break-word;}
+      .meta td {padding:1.5pt 0;vertical-align:top;word-wrap:break-word;}
+      .meta .value {text-align:right;color:#201d1e;}
+     
+      .intro {margin:3pt 0 6pt;word-wrap:break-word;}
+      .event {margin:0 0 8pt;word-wrap:break-word;} .event p {margin:2pt 0;}
+      .currency {color:#69635d;font-size:8pt;text-align:right;margin:0 0 3pt;}
       .items {-fs-table-paginate:paginate;}
       .items thead {display:table-header-group;}
-      .items th {background:#201d1e;color:#fff;padding:8pt 5pt;font-size:8pt;text-align:left;font-weight:bold;}
-      .items td {padding:6pt 5pt;vertical-align:top;border-bottom:.6pt solid #e8e5dd;word-wrap:break-word;}
+      .items th {background:#fec22b;color:#201d1e;padding:5pt 4pt;font-size:8.6pt;text-align:center;font-weight:bold;border:.7pt solid #ad9250;}
+      .items td {padding:4pt 5pt;vertical-align:top;border:.6pt solid #c6c3bb;word-wrap:break-word;}
       .items tr {page-break-inside:avoid;}
       .items .qty {text-align:center;}
-      .items .number {text-align:right;font-size:9pt;word-wrap:break-word;}
-      .items .desc {line-height:1.38;}
-      .items tr.alt td {background:#faf9f6;}
-      .items tr.cont td {border-bottom:0;padding-top:2pt;}
-      .continued {display:block;font-size:8pt;color:#716b63;}
-      .bundle {margin:10pt 0 12pt;}
-      .bundle-item {padding:0 0 7pt 12pt;margin:0 0 0 7pt;border-left:1pt solid #e5bb54;word-wrap:break-word;page-break-inside:avoid;}
-      .summary {margin:14pt 0 7pt;page-break-inside:avoid;}
+      .items td.number {text-align:right;font-size:9pt;word-wrap:break-word;}
+      .items .desc {line-height:1.32;}
+      .items tr.alt td {background:#fbfaf7;}
+      .items tr.cont td {border-top:0;padding-top:3pt;}
+      .continued {display:block;font-size:7.8pt;color:#716b63;}
+      .items tr.bundle-part td {border-top:0;border-bottom:0;}
+      .items tr.bundle-part.last td {border-bottom:.6pt solid #c6c3bb;}
+      .summary {margin:0 0 9pt;page-break-inside:avoid;}
       .summary>tbody>tr>td {vertical-align:top;}
-      .summary-left {width:48%;padding-right:13pt;} .summary-right {width:52%;}
-      .payment {border:1pt solid #e8e5dd;} .payment td {padding:8pt 9pt;border-bottom:1pt solid #e8e5dd;}
-      .price td {padding:7pt 9pt;border-bottom:1pt solid #e8e5dd;}
-      .price .amount,.payment .amount{text-align:right;font-weight:bold;word-wrap:break-word;}
-      .price .grand td {background:#fec22b;border:0;color:#201d1e;font-size:12pt;font-weight:bold;padding:10pt 9pt;}
-      .terms {font-size:9pt;line-height:1.48;word-wrap:break-word;}
-      .terms p {margin:0 0 5pt;}
-      .contact {border-top:1pt solid #fec22b;margin:14pt 0 0;padding:8pt 0 0;font-size:8.5pt;color:#69635d;word-wrap:break-word;page-break-inside:avoid;}
+      .summary-left {width:68%;padding:8pt 0 0;} .summary-right {width:32%;}
+      .payment {font-size:9.4pt;line-height:1.4;}
+      .price td {padding:4pt 7pt;text-align:right;font-weight:bold;font-size:9pt;}
+      .price .amount {background:#fff0b9;text-align:right;word-wrap:break-word;}
+      .price .grand td {font-weight:bold;font-size:10.5pt;border-top:.7pt solid #d6ae3e;}
+      .price .grand .amount {background:#fec22b;}
+      .terms {font-size:9.1pt;line-height:1.38;word-wrap:break-word;}
+      .terms p {margin:0 0 4pt;}
+      .terms-block {margin-top:6pt;} .keep-terms {page-break-inside:avoid;}
+      .contact {border-top:2pt solid #fec22b;margin:13pt 0 0;padding:7pt 0 0;font-size:8.5pt;word-wrap:break-word;page-break-inside:avoid;}
+      .contact .thanks {font-size:10pt;color:#8b6300;font-weight:bold;margin:0 0 5pt;}
+      .contact-band {background:#fec22b;padding:7pt 9pt;color:#201d1e;}
+      .contact-band p {margin:2pt 0;}
       </style></head><body>
       """);
     String image=logo();
     b.append("<table class='mast'><tr><td>");
     if(present(image))b.append("<img class='logo' src='").append(image).append("' alt='GH STAND'/>");
     else b.append("<strong>").append(escape(c.companyName())).append("</strong>");
-    b.append("</td><td class='mast-title'><span class='label'>Propuesta comercial</span><h1>Cotización</h1><span class='doc-number'>COT-").append(q.number()).append("</span><br/><span class='muted'>");
-    b.append((q.issuedAt()==null?q.createdAt():q.issuedAt()).atZone(ZoneId.of("America/Bogota")).toLocalDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
-    b.append(" &#160; | &#160; Vigencia: ").append(q.validityDays()).append(" días</span></td></tr></table>");
-    b.append("<table class='info'><tr><td><span class='label'>Preparado para</span><p><strong>").append(escape(q.client().name())).append("</strong></p>");
-    if(present(q.client().taxId()))b.append("<p>Identificación: ").append(escape(q.client().taxId())).append("</p>");
-    if(present(q.client().email()))b.append("<p>").append(escape(q.client().email())).append("</p>");
+    b.append("</td><td class='mast-title'><span class='slogan'>¡SOLUCIONES QUE IMPACTAN!</span></td></tr></table>");
+    b.append("<table class='info'><tbody><tr><td class='buyer'><span class='label'>Presupuesto para</span><p><strong>").append(escape(q.client().name())).append("</strong></p>");
+    if(present(q.client().taxId()))b.append("<p>NIT / ID: ").append(escape(q.client().taxId())).append("</p>");
     if(present(q.client().phone()))b.append("<p>").append(escape(q.client().phone())).append("</p>");
-    b.append("</td><td><span class='label'>Proyecto / evento</span><p><strong>").append(escape(q.event().name())).append("</strong></p>");
-    if(present(q.event().venue())||present(q.event().city()))b.append("<p>").append(escape(q.event().venue())).append(present(q.event().venue())&&present(q.event().city())?" · ":"").append(escape(q.event().city())).append("</p>");
-    b.append("<p>Fecha: ").append(q.event().date()==null?"Por confirmar":q.event().date().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))).append("</p></td></tr></table>");
+    b.append("</td><td><table class='meta'><colgroup><col width='53%'/><col width='47%'/></colgroup>");
+    String date=(q.issuedAt()==null?q.createdAt():q.issuedAt()).atZone(ZoneId.of("America/Bogota")).toLocalDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+    b.append(meta("Fecha:",date)).append(meta("Cotización #:",String.valueOf(q.number())));
+    if(present(q.client().email()))b.append(meta("Correo:",q.client().email()));
+    b.append(meta("Validez de la cotización:",q.validityDays()+" días")).append("</table></td></tr></tbody></table>");
     if(present(q.introduction()))b.append("<p class='intro'>").append(escape(q.introduction())).append("</p>");
-    b.append("<div class='section-banner'>Alcance de la propuesta <span class='currency'> | ").append(currency.equals("USD")?"USD · dólares estadounidenses":"COP · pesos colombianos").append("</span></div>");
-    b.append("<table class='items'><colgroup><col width='7%'/><col width='57%'/><col width='18%'/><col width='18%'/></colgroup><thead><tr><th class='qty'>Cant.</th><th>Descripción</th><th class='number'>Vr. unitario</th><th class='number'>Vr. total</th></tr></thead><tbody>");
+    b.append("<div class='event'>");
+    b.append("<p><span class='label'>Fecha del evento: </span>").append(q.event().date()==null?"Por confirmar":q.event().date().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))).append("</p>");
+    if(present(q.event().venue())||present(q.event().city())){
+      b.append("<p>");
+      if(present(q.event().venue()))b.append("<span class='label'>Lugar: </span>").append(escape(q.event().venue()));
+      if(present(q.event().venue())&&present(q.event().city()))b.append(" &#160; / &#160; ");
+      if(present(q.event().city()))b.append("<span class='label'>Ciudad: </span>").append(escape(q.event().city()));
+      b.append("</p>");
+    }
+    if(present(q.event().name()))b.append("<p><span class='label'>Evento: </span>").append(escape(q.event().name())).append("</p>");
+    b.append("</div><div class='currency'>Moneda: ").append(currency.equals("USD")?"USD · Dólares estadounidenses":"COP · Pesos colombianos").append("</div>");
+    b.append("<table class='items'><colgroup><col width='8%'/><col width='60%'/><col width='16%'/><col width='16%'/></colgroup><thead><tr><th>CANT.</th><th>DESCRIPCIÓN</th><th>Vr. UNITARIO</th><th>Vr. TOTAL</th></tr></thead><tbody>");
     int index=0;
     for(var i:t.rows()){
       List<String> pieces=chunks(i.description());boolean first=true;
       for(String piece:pieces){
-        b.append("<tr class='").append(index%2==1?"alt ":"").append(first?"":"cont").append("'><td class='qty'>").append(first?String.valueOf(i.quantity()):"").append("</td><td class='desc'>");
+        b.append("<tr class='").append(index%2==1?"alt ":"").append(t.options().unified()?"bundle-part ":"").append(first?"":"cont").append("'><td class='qty'>").append(first?String.valueOf(i.quantity()):"").append("</td><td class='desc'>");
         if(!first)b.append("<span class='continued'>Continuación</span>");
         if(t.options().unified()&&first)b.append("<strong>").append(escape(piece)).append("</strong>");else b.append(escape(piece));
         b.append("</td><td class='number'>").append(first?t.money(i.unit()):"").append("</td><td class='number'>").append(first?t.money(i.total()):"").append("</td></tr>");
@@ -122,28 +137,33 @@ class PdfService {
       }
       index++;
     }
-    b.append("</tbody></table>");
     if(t.options().unified()){
-      b.append("<div class='bundle'><div class='section-banner'>Elementos incluidos</div>");
-      for(String detail:t.components()){
-        boolean first=true;
-        for(String piece:chunks(detail)){b.append("<div class='bundle-item'>").append(first?"&#8226; ":"").append(escape(piece)).append("</div>");first=false;}
+      // Preserve one commercial item: details are continuation rows in its description column.
+      for(int n=0;n<t.components().size();n++){
+        List<String> parts=chunks(t.components().get(n));
+        for(int j=0;j<parts.size();j++){
+          boolean last=n==t.components().size()-1&&j==parts.size()-1;
+          b.append("<tr class='bundle-part cont").append(last?" last":"").append("'><td></td><td class='desc'>").append(j==0?"&#8226; ":"").append(escape(parts.get(j))).append("</td><td></td><td></td></tr>");
+        }
       }
-      b.append("</div>");
     }
-    b.append("<table class='summary'><tbody><tr><td class='summary-left'><div class='label' style='margin-bottom:7pt'>Forma de pago</div><table class='payment'><colgroup><col width='48%'/><col width='52%'/></colgroup><tr><td>Anticipo<br/><span class='muted'>").append(percent(q.advanceRate())).append("</span></td><td class='amount'>").append(t.money(t.advance())).append("</td></tr><tr><td>Saldo<br/><span class='muted'>").append(percent(java.math.BigDecimal.ONE.subtract(q.advanceRate()))).append("</span></td><td class='amount'>").append(t.money(t.balance())).append("</td></tr></table></td><td class='summary-right'><div class='label' style='margin-bottom:7pt'>Resumen económico</div><table class='price'><colgroup><col width='40%'/><col width='60%'/></colgroup>");
-    b.append(row("Subtotal",t.money(t.subtotal()),false)).append(row("IVA "+percent(q.vatRate()),t.money(t.vat()),false)).append(row("TOTAL",t.money(t.total()),true)).append("</table></td></tr></tbody></table>");
-    if(present(q.terms())){b.append("<h2>Condiciones comerciales</h2><div class='terms'>");
-      for(String line:q.terms().split("\\R",-1)){if(line.isBlank())b.append("<p>&#160;</p>");else b.append("<p>").append(escape(line)).append("</p>");}b.append("</div>");}
-    b.append("<div class='contact'><strong>").append(escape(c.companyName())).append("</strong>");
+    b.append("</tbody></table>");
+    b.append("<table class='summary'><tbody><tr><td class='summary-left'><p class='payment'><span class='label'>Forma de pago: </span>").append(percent(q.advanceRate())).append(" anticipo y saldo contra entrega.</p></td><td class='summary-right'><table class='price'><colgroup><col width='50%'/><col width='50%'/></colgroup>");
+    b.append(row("SUBTOTAL",t.money(t.subtotal()),false)).append(row("IVA "+percent(q.vatRate()),t.money(t.vat()),false)).append(row("TOTAL",t.money(t.total()),true)).append("</table></td></tr></tbody></table>");
+    if(present(q.terms())){b.append("<div class='terms-block").append(q.terms().length()<=1800?" keep-terms":"").append("'><h2>Condiciones comerciales · Términos generales del servicio</h2><div class='terms'>");
+      for(String line:q.terms().split("\\R",-1)){if(line.isBlank())b.append("<p>&#160;</p>");else b.append("<p>").append(escape(line)).append("</p>");}b.append("</div></div>");}
+    b.append("<div class='contact'><p class='thanks'>Gracias por hacer negocios con nosotros</p><div class='contact-band'><p><strong>").append(escape(c.companyName())).append("</strong>");
     if(present(c.companyTaxId()))b.append(" · NIT / ID: ").append(escape(c.companyTaxId()));
+    if(present(c.address()))b.append(" · ").append(escape(c.address()));
+    b.append("</p><p>www.ghstand.com.co");
     if(present(c.email()))b.append(" · ").append(escape(c.email()));
     if(present(c.phone()))b.append(" · ").append(escape(c.phone()));
-    if(present(c.address()))b.append("<br/>").append(escape(c.address()));
+    b.append("</p></div>");
     b.append("</div></body></html>");
     try(ByteArrayOutputStream out=new ByteArrayOutputStream()){
       new PdfRendererBuilder().withHtmlContent(b.toString(),null).toStream(out).run();return out.toByteArray();
     }catch(Exception e){throw new IllegalStateException("No fue posible generar el PDF",e);}
   }
+  static String meta(String label,String val){return "<tr><td class='label'>"+label+"</td><td class='value'>"+escape(val)+"</td></tr>";}
   static String row(String label,String val,boolean high){return "<tr"+(high?" class='grand'":"")+"><td>"+label+"</td><td class='amount'>"+val+"</td></tr>";}
 }
