@@ -1,0 +1,47 @@
+package co.ghstand.quote;
+
+import java.math.BigDecimal;
+import java.time.*;
+import java.util.List;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.Field;
+import org.springframework.data.mongodb.core.mapping.FieldType;
+
+final class Models {
+  private Models() {}
+  @Document("usuarios")
+  record User(@Id String id, @Indexed(unique=true) String username, String passwordHash) {}
+  @Document("clientes")
+  record Client(@Id String id, @Indexed(unique=true) String taxId, String name, String email, String phone, String address) {}
+  record ClientInput(String taxId, String name, String email, String phone, String address) {}
+  record ItemInput(String description, Integer quantity, Long baseUnitPrice, String commissionRate) {}
+  record Item(String description, int quantity, long baseUnitPrice,
+              @Field(targetType=FieldType.DECIMAL128) BigDecimal commissionRate,
+              long commissionUnit, long saleUnitPrice, long baseTotal, long commissionTotal, long saleTotal) {}
+  record Totals(long base, long commission, long subtotal, long vat, long total, long advance, long balance) {}
+  enum Status { DRAFT, PENDING, APPROVED, REJECTED }
+  enum CommissionStatus { NONE, PROJECTED, PAYABLE, PAID, CANCELLED }
+  record Event(String name, String venue, String city, LocalDate date) {}
+  record QuoteInput(String clientId, Event event, String introduction, List<ItemInput> items,
+                    String salesperson, String vatRate, String advanceRate, Integer validityDays, String terms) {}
+  @Document("cotizaciones")
+  record Quote(@Id String id, @Indexed(unique=true,sparse=true) Long number, Client client, Event event,
+               String introduction, List<Item> items, String salesperson,
+               @Field(targetType=FieldType.DECIMAL128) BigDecimal vatRate,
+               @Field(targetType=FieldType.DECIMAL128) BigDecimal advanceRate,
+               int validityDays, String terms, Totals totals, Status status, CommissionStatus commissionStatus,
+               String createdBy, String updatedBy, Instant createdAt, Instant updatedAt, Instant issuedAt,
+               List<Audit> audit, CompanySnapshot company) {}
+  record CompanySnapshot(String companyName, String companyTaxId, String email, String phone, String address) {}
+  record Audit(Instant at, String username, String action) {}
+  @Document("configuracion")
+  record Settings(@Id String id, String companyName, String companyTaxId, String email, String phone, String address,
+                  String defaultVat, String defaultAdvance, int validityDays, String terms) {}
+  record SettingsInput(String companyName, String companyTaxId, String email, String phone, String address, String defaultVat,
+                       String defaultAdvance, Integer validityDays, String terms, Long firstNumber) {}
+  record StatusInput(Status status) {}
+  record CommissionInput(CommissionStatus status) {}
+  record UserInput(String username, String password) {}
+}
