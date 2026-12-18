@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.*;
 import java.util.List;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.PersistenceCreator;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
@@ -34,7 +35,22 @@ final class Models {
                @Field(targetType=FieldType.DECIMAL128) BigDecimal advanceRate,
                int validityDays, String terms, Totals totals, Status status, CommissionStatus commissionStatus,
                String createdBy, String updatedBy, Instant createdAt, Instant updatedAt, Instant issuedAt,
-               List<Audit> audit, CompanySnapshot company, Presentation presentation) {}
+               List<Audit> audit, CompanySnapshot company, Presentation presentation, Revision revision) {
+    @PersistenceCreator Quote {}
+    // Legacy constructor for existing test fixtures.
+    Quote(String id, Long number, Client client, Event event, String introduction, List<Item> items, String salesperson,
+          BigDecimal vatRate, BigDecimal advanceRate,int validityDays,String terms,Totals totals,Status status,CommissionStatus commissionStatus,
+          String createdBy,String updatedBy,Instant createdAt,Instant updatedAt,Instant issuedAt,List<Audit> audit,CompanySnapshot company,Presentation presentation) {
+      this(id,number,client,event,introduction,items,salesperson,vatRate,advanceRate,validityDays,terms,totals,status,commissionStatus,createdBy,updatedBy,createdAt,updatedAt,issuedAt,audit,company,presentation,null);
+    }
+  }
+  record Revision(String parentId, Long parentNumber, String rootId) {}
+  @Document("catalogo")
+  record CatalogItem(@Id String id, String name, String category, String description, long baseUnitPrice, Instant updatedAt) {}
+  record CatalogInput(String name,String category,String description,Long baseUnitPrice) {}
+  @Document("renders_cotizacion")
+  record QuoteRender(@Id String id, @Indexed String quoteId,String title,byte[] jpeg,int width,int height,Instant createdAt) {}
+  record RenderInfo(String id,String title,int width,int height) {}
   record CompanySnapshot(String companyName, String companyTaxId, String email, String phone, String address) {}
   record Audit(Instant at, String username, String action) {}
   @Document("configuracion")

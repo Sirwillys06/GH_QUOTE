@@ -31,6 +31,10 @@ public class AiExtractionSmoke {
         try(PDDocument pdf=new PDDocument()){pdf.addPage(new PDPage());pdf.addPage(new PDPage());pdf.save(out);}
         var request=s.request(List.of(file("page.png",png),file("quote.pdf",out.toByteArray())));
         check(!request.path("store").asBoolean());
+        var withStyle=s.request(List.of(file("page.png",png)),List.of("Counter elaborado en MDF blanco."));
+        check(withStyle.path("input").get(0).path("content").get(1).path("text").asText().contains("Counter elaborado"));
+        check(withStyle.path("input").get(0).path("content").get(3).path("image_url").asText().startsWith("data:image/png;base64,"));
+
         check(request.path("input").get(0).path("content").get(2).path("image_url").asText().startsWith("data:image/png;base64,"));
         check(request.path("input").get(0).path("content").get(4).path("file_data").asText().startsWith("data:application/pdf;base64,"));
         check(request.path("text").path("format").path("strict").asBoolean());

@@ -40,7 +40,8 @@ class PdfService {
     }
     return result;
   }
-  byte[] create(Quote q) {
+  byte[] create(Quote q) {return create(q,List.of());}
+  byte[] create(Quote q,List<QuoteRender> renders) {
     if(q.status()==Status.DRAFT||q.number()==null||q.company()==null)throw new IllegalArgumentException("Emite la cotización antes de descargar");
     var c=q.company(); var t=CommercialPresentation.calculate(q.items(),q.vatRate(),q.advanceRate(),q.presentation());
     String currency=t.options().currency();
@@ -97,6 +98,7 @@ class PdfService {
       .contact .thanks {font-size:10pt;color:#8b6300;font-weight:bold;margin:0 0 5pt;}
       .contact-band {background:#fec22b;padding:7pt 9pt;color:#201d1e;}
       .contact-band p {margin:2pt 0;}
+      .render-page {page-break-before:always;text-align:center;} .render-page img {margin-top:18pt;}
       </style></head><body>
       """);
     String image=logo();
@@ -110,6 +112,7 @@ class PdfService {
     b.append("</td><td><table class='meta'><colgroup><col width='53%'/><col width='47%'/></colgroup>");
     String date=(q.issuedAt()==null?q.createdAt():q.issuedAt()).atZone(ZoneId.of("America/Bogota")).toLocalDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
     b.append(meta("Fecha:",date)).append(meta("Cotización #:",String.valueOf(q.number())));
+    if(q.revision()!=null)b.append(meta("Revisión de:","COT-"+q.revision().parentNumber()));
     if(present(q.client().email()))b.append(meta("Correo:",q.client().email()));
     b.append(meta("Validez de la cotización:",q.validityDays()+" días")).append("</table></td></tr></tbody></table>");
     if(present(q.introduction()))b.append("<p class='intro'>").append(escape(q.introduction())).append("</p>");
@@ -159,7 +162,13 @@ class PdfService {
     if(present(c.email()))b.append(" · ").append(escape(c.email()));
     if(present(c.phone()))b.append(" · ").append(escape(c.phone()));
     b.append("</p></div>");
-    b.append("</div></body></html>");
+    b.append("</div>");
+    for(var render:renders){
+      double scale=Math.min(515.0/render.width(),760.0/render.height());
+      int width=Math.max(1,(int)(render.width()*scale)),height=Math.max(1,(int)(render.height()*scale));
+      b.append("<div class='render-page'><h2>Anexo visual</h2><p>").append(escape(render.title())).append("</p><img alt='Render del proyecto' style='width:").append(width).append("pt;height:").append(height).append("pt' src='data:image/jpeg;base64,").append(Base64.getEncoder().encodeToString(render.jpeg())).append("'/></div>");
+    }
+    b.append("</body></html>");
     try(ByteArrayOutputStream out=new ByteArrayOutputStream()){
       new PdfRendererBuilder().withHtmlContent(b.toString(),null).toStream(out).run();return out.toByteArray();
     }catch(Exception e){throw new IllegalStateException("No fue posible generar el PDF",e);}

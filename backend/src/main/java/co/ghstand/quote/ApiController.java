@@ -15,8 +15,8 @@ import static co.ghstand.quote.Models.*;
 
 @RestController @RequestMapping("/api")
 class ApiController {
-  final QuoteService service; final ClientRepository clients;final UserRepository users;final PasswordEncoder encoder;final PdfService pdf;
-  ApiController(QuoteService service, ClientRepository clients, UserRepository users, PasswordEncoder encoder,PdfService pdf){this.service=service; this.clients=clients;this.users=users;this.encoder=encoder;this.pdf=pdf;}
+  final QuoteService service; final ClientRepository clients;final UserRepository users;final PasswordEncoder encoder;final PdfService pdf;final RenderRepository renders;
+  ApiController(QuoteService service, ClientRepository clients, UserRepository users, PasswordEncoder encoder,PdfService pdf,RenderRepository renders){this.service=service; this.clients=clients;this.users=users;this.encoder=encoder;this.pdf=pdf;this.renders=renders;}
   @GetMapping("/csrf") Map<String,String> csrf(CsrfToken token){return Map.of("token",token.getToken(),"header",token.getHeaderName());}
   @GetMapping("/me") Map<String,String> me(Principal p){return Map.of("username",p.getName());}
   @GetMapping("/users") List<String> users(){return users.findAll().stream().map(User::username).sorted().toList();}
@@ -66,10 +66,11 @@ class ApiController {
   @GetMapping("/quotes/{id}") Quote get(@PathVariable String id){return service.find(id);}
   @PostMapping("/quotes") Quote draft(@RequestBody QuoteInput in,Principal p){return service.save(in,null,p.getName());}
   @PutMapping("/quotes/{id}") Quote change(@PathVariable String id,@RequestBody QuoteInput in,Principal p){return service.save(in,id,p.getName());}
+  @PostMapping("/quotes/{id}/duplicate") Quote duplicate(@PathVariable String id,@RequestParam(defaultValue="false") boolean revision,Principal p){return service.duplicate(id,revision,p.getName());}
   @PostMapping("/quotes/{id}/issue") Quote issue(@PathVariable String id,Principal p){return service.issue(id,p.getName());}
   @PatchMapping("/quotes/{id}/status") Quote status(@PathVariable String id,@RequestBody StatusInput in,Principal p){return service.status(id,in.status(),p.getName());}
   @PatchMapping("/quotes/{id}/commission") Quote commission(@PathVariable String id,@RequestBody CommissionInput in,Principal p){return service.commission(id,in.status(),p.getName());}
-  @GetMapping(value="/quotes/{id}/pdf",produces="application/pdf") ResponseEntity<byte[]> pdf(@PathVariable String id){Quote q=service.find(id);return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,"inline; filename=GH-COT-"+q.number()+".pdf").body(pdf.create(q));}
+  @GetMapping(value="/quotes/{id}/pdf",produces="application/pdf") ResponseEntity<byte[]> pdf(@PathVariable String id){Quote q=service.find(id);return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,"inline; filename=GH-COT-"+q.number()+".pdf").body(pdf.create(q,renders.findByQuoteIdOrderByCreatedAtAsc(id)));}
   @ExceptionHandler({IllegalArgumentException.class,ArithmeticException.class}) ResponseEntity<Map<String,String>> bad(Exception e){return ResponseEntity.badRequest().body(Map.of("message",String.valueOf(e.getMessage())));}
   @ExceptionHandler(NoSuchElementException.class) ResponseEntity<Map<String,String>> missing(Exception e){return ResponseEntity.status(404).body(Map.of("message",e.getMessage()));}
   @ExceptionHandler({DuplicateKeyException.class,IllegalStateException.class}) ResponseEntity<Map<String,String>> conflict(Exception e){return ResponseEntity.status(409).body(Map.of("message",e instanceof DuplicateKeyException?"Registro duplicado":String.valueOf(e.getMessage())));}

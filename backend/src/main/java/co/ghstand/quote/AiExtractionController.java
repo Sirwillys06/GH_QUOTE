@@ -10,13 +10,15 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 @RequestMapping("/api/ai")
 class AiExtractionController {
     private final AiExtractionService service;
-    AiExtractionController(AiExtractionService service){this.service=service;}
+    private final CatalogRepository catalog;
+    AiExtractionController(AiExtractionService service,CatalogRepository catalog){this.service=service;this.catalog=catalog;}
     @GetMapping("/status") Map<String,Boolean> status(){return Map.of("enabled",service.enabled());}
     @PostMapping(value="/extract",consumes="multipart/form-data")
     AiExtractionService.Extraction extract(@RequestParam("files") List<MultipartFile> files,
-                                         @RequestParam("confirm") boolean confirm){
+                                         @RequestParam("confirm") boolean confirm, @RequestParam(defaultValue="false") boolean catalogStyle){
         if(!confirm) throw new IllegalArgumentException("Confirma el envío de documentos al proveedor de IA.");
-        return service.extract(files);
+        List<String> examples=catalogStyle?catalog.findAll(org.springframework.data.domain.PageRequest.of(0,5,org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC,"updatedAt"))).getContent().stream().map(Models.CatalogItem::description).toList():List.of();
+        return service.extract(files,examples);
     }
     @ExceptionHandler(AiExtractionService.AiFailure.class)
     ResponseEntity<Map<String,String>> failure(AiExtractionService.AiFailure e){

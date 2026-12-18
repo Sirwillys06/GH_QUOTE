@@ -31,9 +31,20 @@ class QuoteService {
     Instant now=Instant.now();
     return new Quote(old==null?null:old.id(),null,client,in.event(),clean(in.introduction()),items,sales,vat,advance,validity,in.terms()==null?conf.terms():in.terms(),total,Status.DRAFT,
       total.commission()==0?CommissionStatus.NONE:CommissionStatus.PROJECTED,old==null?author:old.createdBy(),author,old==null?now:old.createdAt(),now,null,
-      audit(old,author,old==null?"Borrador creado":"Borrador actualizado"),null,presentation);
+      audit(old,author,old==null?"Borrador creado":"Borrador actualizado"),null,presentation,old==null?null:old.revision());
   }
   synchronized Quote save(QuoteInput in, String id, String user){return quotes.save(draft(in,id==null?null:find(id),user));}
+  synchronized Quote duplicate(String id,boolean revision,String user){
+    Quote source=find(id);
+    if(revision&&(source.status()==Status.DRAFT||source.number()==null))throw new IllegalArgumentException("Emite la cotización antes de crear una revisión");
+    var now=Instant.now();
+    var link=revision?new Revision(source.id(),source.number(),source.revision()==null?source.id():source.revision().rootId()):null;
+    return quotes.save(new Quote(null,null,source.client(),source.event(),source.introduction(),List.copyOf(source.items()),
+      source.salesperson(),source.vatRate(),source.advanceRate(),source.validityDays(),source.terms(),source.totals(),
+      Status.DRAFT,source.totals().commission()==0?CommissionStatus.NONE:CommissionStatus.PROJECTED,user,user,now,now,null,
+      List.of(new Audit(now,user,(revision?"Revisión de ":"Duplicada de ")+(source.number()==null?"borrador "+source.id():"COT-"+source.number()))),
+      null,source.presentation(),link));
+  }
   synchronized Quote issue(String id,String user){
     Quote q=find(id);
     if(q.status()!=Status.DRAFT) return q;
@@ -44,6 +55,12 @@ class QuoteService {
   synchronized Quote status(String id,Status target,String user){
     Quote q=find(id);
     if(q.status()==Status.DRAFT||target==null||target==Status.DRAFT)throw new IllegalArgumentException("Emite la cotización primero");
+    if(target==Status.APPROVED){
+      String root=q.revision()==null?q.id():q.revision().rootId();
+      boolean rootApproved=!root.equals(q.id())&&find(root).status()==Status.APPROVED;
+      boolean otherApproved=quotes.findByRevision_RootIdAndStatus(root,Status.APPROVED).stream().anyMatch(x->!x.id().equals(q.id()));
+      if(rootApproved||otherApproved)throw new IllegalArgumentException("Ya hay una versión aprobada de esta propuesta. Revisa su estado antes de aprobar otra.");
+    }
     if(q.commissionStatus()==CommissionStatus.PAID&&target!=Status.APPROVED)throw new IllegalArgumentException("La comisión ya fue pagada; registra una revisión antes de cambiar el estado");
     CommissionStatus c=q.commissionStatus();
     if(q.totals().commission()==0)c=CommissionStatus.NONE;
@@ -59,7 +76,7 @@ class QuoteService {
     return quotes.save(copy(q,q.number(),q.status(),target,q.company(),user,"Comisión: "+target));
   }
   Quote copy(Quote q,Long num,Status status,CommissionStatus commission,CompanySnapshot company,String user,String action){
-    return new Quote(q.id(),num,q.client(),q.event(),q.introduction(),q.items(),q.salesperson(),q.vatRate(),q.advanceRate(),q.validityDays(),q.terms(),q.totals(),status,commission,q.createdBy(),user,q.createdAt(),Instant.now(),q.issuedAt()==null && num!=null?Instant.now():q.issuedAt(),audit(q,user,action),company,q.presentation());
+    return new Quote(q.id(),num,q.client(),q.event(),q.introduction(),q.items(),q.salesperson(),q.vatRate(),q.advanceRate(),q.validityDays(),q.terms(),q.totals(),status,commission,q.createdBy(),user,q.createdAt(),Instant.now(),q.issuedAt()==null && num!=null?Instant.now():q.issuedAt(),audit(q,user,action),company,q.presentation(),q.revision());
   }
   static List<Audit> audit(Quote q,String user,String action){var list=new ArrayList<Audit>();if(q!=null)list.addAll(q.audit());list.add(new Audit(Instant.now(),user,action));return List.copyOf(list);}
   static String clean(String value){return value==null?"":value.trim();}
