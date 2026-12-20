@@ -23,7 +23,7 @@ class SecurityConfig {
   @Bean SecurityFilterChain security(HttpSecurity http) throws Exception {
     var handler=new CsrfTokenRequestAttributeHandler();
     http.csrf(c->c.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()).csrfTokenRequestHandler(handler))
-      .authorizeHttpRequests(a->a.requestMatchers("/api/csrf","/api/login","/","/index.html","/assets/**","/favicon.svg").permitAll().anyRequest().authenticated())
+      .authorizeHttpRequests(a->a.requestMatchers("/health","/api/csrf","/api/login","/","/index.html","/assets/**","/favicon.svg").permitAll().anyRequest().authenticated())
       .exceptionHandling(e->e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
       .formLogin(f->f.loginProcessingUrl("/api/login").successHandler((req,res,auth)->res.setStatus(204)).failureHandler((req,res,ex)->res.sendError(401,"Credenciales inválidas")))
       .logout(l->l.logoutUrl("/api/logout").logoutSuccessHandler((req,res,auth)->res.setStatus(204)));

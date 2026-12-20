@@ -11,14 +11,24 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 class AiExtractionController {
     private final AiExtractionService service;
     private final CatalogRepository catalog;
-    AiExtractionController(AiExtractionService service,CatalogRepository catalog){this.service=service;this.catalog=catalog;}
-    @GetMapping("/status") Map<String,Boolean> status(){return Map.of("enabled",service.enabled());}
+    private final StyleMemory memory;
+    AiExtractionController(AiExtractionService service,CatalogRepository catalog,StyleMemory memory){
+      this.service=service;this.catalog=catalog;this.memory=memory;
+    }
+    @GetMapping("/status") Map<String,Object> status(){
+        return Map.of("enabled",service.enabled(),"provider","openai","model",service.modelName(),"message",service.enabled()?"":"Falta configurar OPENAI_API_KEY.");
+    }
+    @PostMapping("/translate") List<String> translate(@RequestBody AiExtractionService.Translation input){return service.translate(input);}
+    @PostMapping("/memory") Map<String,Integer> learn(@RequestBody List<StyleMemory.Pair> items){return Map.of("added",memory.learn(items));}
+    @DeleteMapping("/memory") @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT) void forget(){memory.reset();}
     @PostMapping(value="/extract",consumes="multipart/form-data")
     AiExtractionService.Extraction extract(@RequestParam("files") List<MultipartFile> files,
-                                         @RequestParam("confirm") boolean confirm, @RequestParam(defaultValue="false") boolean catalogStyle){
+                                         @RequestParam("confirm") boolean confirm, @RequestParam(defaultValue="false") boolean useMemory, @RequestParam(defaultValue="false") boolean catalogStyle){
         if(!confirm) throw new IllegalArgumentException("Confirma el envío de documentos al proveedor de IA.");
         List<String> examples=catalogStyle?catalog.findAll(org.springframework.data.domain.PageRequest.of(0,5,org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC,"updatedAt"))).getContent().stream().map(Models.CatalogItem::description).toList():List.of();
-        return service.extract(files,examples);
+        var refs=new java.util.ArrayList<>(examples);
+        if(useMemory)refs.addAll(memory.examples());
+        return service.extract(files,refs);
     }
     @ExceptionHandler(AiExtractionService.AiFailure.class)
     ResponseEntity<Map<String,String>> failure(AiExtractionService.AiFailure e){

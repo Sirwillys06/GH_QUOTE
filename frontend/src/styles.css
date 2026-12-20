@@ -76,3 +76,28 @@ tbody tr:hover{background:#fdfcf9}.actions,.filter,.bulk,.footer-actions{display
 .render-tile img{width:100%;height:145px;object-fit:contain;background:#fff;border-radius:6px}
 .render-tile strong{overflow-wrap:anywhere}
 .catalogue-save{margin-top:5px}
+/* Intelligence commercial — existing GH STAND visual system */
+.analytics-filtergrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:12px;align-items:end}
+.analytics-filtergrid label{margin:0}.analytics-filtergrid button{min-height:43px}
+.analytics-export{margin-top:15px}.analytics-period{color:var(--muted);margin:3px 0 15px;font-size:13px}
+.analytics-kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.analytics-kpi{min-width:0}.analytics-kpi strong{overflow-wrap:anywhere;font-size:clamp(19px,1.65vw,27px);font-variant-numeric:tabular-nums;letter-spacing:-.6px}
+.analytics-highlight{background:#fff8e3;border-color:#efcb62;border-top:3px solid var(--gold)}
+.analytics-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.analytics-legend span{display:flex;gap:5px;align-items:center}.analytics-legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.legend-gold,.month-bar.quoted{background:#fec22b}.legend-dark,.month-bar.approved{background:#201d1e}
+.chart-scroll{overflow-x:auto;padding:6px 0 0}
+.month-chart{display:grid;gap:9px;min-width:100%;width:max-content}
+.month-group{display:flex;flex-direction:column;align-items:center;gap:8px}
+.month-bars{height:175px;display:flex;align-items:flex-end;justify-content:center;gap:5px;width:100%;border-bottom:1px solid #d9d5cf;background:repeating-linear-gradient(to top,transparent 0,transparent 42px,#e9e6e1 43px,#fff 44px)}
+.month-bar{width:18px;max-width:35%;border-radius:4px 4px 0 0;transition:height .25s ease}
+.month-group small{white-space:nowrap;margin:0}
+.analytics-details{margin-top:14px}.analytics-details summary{cursor:pointer;font-weight:650;color:#60594a}.analytics-details .table-scroll{margin-top:12px}
+.analytics-statusbar{height:15px;display:flex;overflow:hidden;background:#f1efeb;border-radius:8px;margin-bottom:17px}
+.analytics-statusbar .approved{background:#3a926e}.analytics-statusbar .pending{background:#fec22b}.analytics-statusbar .rejected{background:#bd6969}
+.analytics-statuslist>div{display:grid;grid-template-columns:1fr 32px minmax(100px,1fr);align-items:center;gap:10px;border-bottom:1px solid var(--border);padding:13px 0}.analytics-statuslist>div>span:last-child{text-align:right;overflow-wrap:anywhere}
+.analytics-select{max-width:220px}.analytics-pagination{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:16px;font-size:12px}
+.chip.approved_projected{background:#e8edf5;color:#405b80}
+@media(max-width:1100px){.analytics-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.analytics-filtergrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.analytics-filtergrid{grid-template-columns:1fr}.analytics-kpi strong{font-size:18px}.analytics-statuslist>div{gap:7px}.analytics-kpis{gap:8px}}
+@media(prefers-reduced-motion:reduce){.month-bar{transition:none}}

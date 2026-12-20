@@ -24,12 +24,16 @@ final class Models {
   record Totals(long base, long commission, long subtotal, long vat, long total, long advance, long balance) {}
   enum Status { DRAFT, PENDING, APPROVED, REJECTED }
   enum CommissionStatus { NONE, PROJECTED, PAYABLE, PAID, CANCELLED }
-  record Event(String name, String venue, String city, LocalDate date) {}
+  record Event(String name, String venue, String city, LocalDate date, LocalDate setupDate, String language) {
+    @PersistenceCreator Event {}
+    Event(String name,String venue,String city,LocalDate date){this(name,venue,city,date,null,"es");}
+    boolean english(){return "en".equals(language);}
+  }
   record Presentation(String currency, String exchangeRate, boolean unified, String unifiedTitle) {}
   record QuoteInput(String clientId, Event event, String introduction, List<ItemInput> items,
                     String salesperson, String vatRate, String advanceRate, Integer validityDays, String terms, Presentation presentation) {}
   @Document("cotizaciones")
-  record Quote(@Id String id, @Indexed(unique=true,sparse=true) Long number, Client client, Event event,
+  record Quote(@Id String id, @Indexed(unique=true,sparse=true) Object number, Client client, Event event,
                String introduction, List<Item> items, String salesperson,
                @Field(targetType=FieldType.DECIMAL128) BigDecimal vatRate,
                @Field(targetType=FieldType.DECIMAL128) BigDecimal advanceRate,
@@ -44,7 +48,7 @@ final class Models {
       this(id,number,client,event,introduction,items,salesperson,vatRate,advanceRate,validityDays,terms,totals,status,commissionStatus,createdBy,updatedBy,createdAt,updatedAt,issuedAt,audit,company,presentation,null);
     }
   }
-  record Revision(String parentId, Long parentNumber, String rootId) {}
+  record Revision(String parentId, Object parentNumber, String rootId) {}
   @Document("catalogo")
   record CatalogItem(@Id String id, String name, String category, String description, long baseUnitPrice, Instant updatedAt) {}
   record CatalogInput(String name,String category,String description,Long baseUnitPrice) {}

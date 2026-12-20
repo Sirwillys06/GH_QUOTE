@@ -58,7 +58,7 @@ class ApiController {
     if(QuoteService.clean(in.companyName()).isEmpty())throw new IllegalArgumentException("Nombre de empresa obligatorio");
     QuoteCalculator.rate(in.defaultVat());QuoteCalculator.rate(in.defaultAdvance());
     if(in.validityDays()==null||in.validityDays()<1||in.validityDays()>365)throw new IllegalArgumentException("Vigencia inválida");
-    if(in.firstNumber()!=null)service.seq.initialize(in.firstNumber());
+    if(in.firstNumber()!=null)service.seq.configure(in.firstNumber());
     service.settings.save(new Settings("main",in.companyName(),QuoteService.clean(in.companyTaxId()),QuoteService.clean(in.email()),QuoteService.clean(in.phone()),QuoteService.clean(in.address()),in.defaultVat(),in.defaultAdvance(),in.validityDays(),QuoteService.clean(in.terms())));
     return settings();
   }
@@ -70,7 +70,10 @@ class ApiController {
   @PostMapping("/quotes/{id}/issue") Quote issue(@PathVariable String id,Principal p){return service.issue(id,p.getName());}
   @PatchMapping("/quotes/{id}/status") Quote status(@PathVariable String id,@RequestBody StatusInput in,Principal p){return service.status(id,in.status(),p.getName());}
   @PatchMapping("/quotes/{id}/commission") Quote commission(@PathVariable String id,@RequestBody CommissionInput in,Principal p){return service.commission(id,in.status(),p.getName());}
-  @GetMapping(value="/quotes/{id}/pdf",produces="application/pdf") ResponseEntity<byte[]> pdf(@PathVariable String id){Quote q=service.find(id);return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,"inline; filename=GH-COT-"+q.number()+".pdf").body(pdf.create(q,renders.findByQuoteIdOrderByCreatedAtAsc(id)));}
+  @GetMapping(value="/quotes/{id}/preview",produces="application/pdf") ResponseEntity<byte[]> preview(@PathVariable String id){
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header(HttpHeaders.CONTENT_DISPOSITION,"inline; filename=GH-BORRADOR.pdf").body(pdf.preview(service.find(id),service.config(),List.of()));
+  }
+  @GetMapping(value="/quotes/{id}/pdf",produces="application/pdf") ResponseEntity<byte[]> pdf(@PathVariable String id){Quote q=service.find(id);return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,"inline; filename=GH-COT-"+q.number().toString().replace(" ","-")+".pdf").body(pdf.create(q,q.event().language()==null?renders.findByQuoteIdOrderByCreatedAtAsc(id):List.of()));}
   @ExceptionHandler({IllegalArgumentException.class,ArithmeticException.class}) ResponseEntity<Map<String,String>> bad(Exception e){return ResponseEntity.badRequest().body(Map.of("message",String.valueOf(e.getMessage())));}
   @ExceptionHandler(NoSuchElementException.class) ResponseEntity<Map<String,String>> missing(Exception e){return ResponseEntity.status(404).body(Map.of("message",e.getMessage()));}
   @ExceptionHandler({DuplicateKeyException.class,IllegalStateException.class}) ResponseEntity<Map<String,String>> conflict(Exception e){return ResponseEntity.status(409).body(Map.of("message",e instanceof DuplicateKeyException?"Registro duplicado":String.valueOf(e.getMessage())));}

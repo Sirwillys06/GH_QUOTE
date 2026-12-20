@@ -31,6 +31,12 @@ public class ProductivitySmoke {
   var service=new QuoteService(repo,null,null,null);
   var copy=service.duplicate(base.id(),false,"test");
   check(copy.status()==Status.DRAFT&&copy.number()==null&&copy.issuedAt()==null&&copy.company()==null&&copy.revision()==null,"Duplicado debe ser nuevo borrador");
+  byte[] preview=new PdfService().preview(copy,new Settings("main","GH STAND","","","","","0,19","0,60",20,""),List.of());
+  try(var draftPdf=PDDocument.load(preview)){
+    var text=new PDFTextStripper().getText(draftPdf);
+    check(text.contains("BORRADOR")&&!text.contains("PRIVADO_")&&!text.toLowerCase().contains("comisión"),"Privacidad y marca del borrador");
+  }
+  expectInvalid(()->new PdfService().create(copy));
   check(copy.items().equals(base.items())&&copy.totals().equals(base.totals()),"Duplicado conserva valores");
   var revision=service.duplicate(base.id(),true,"test");
   check(revision.revision().parentId().equals(base.id())&&revision.revision().parentNumber().equals(base.number())&&revision.revision().rootId().equals(base.id()),"Vínculo de revisión");

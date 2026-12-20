@@ -22,9 +22,11 @@ class QuoteService {
     BigDecimal advance=QuoteCalculator.rate(in.advanceRate()==null?conf.defaultAdvance():in.advanceRate());
     var total=QuoteCalculator.totals(items,vat,advance);
     var presentation=CommercialPresentation.normalize(in.presentation());
+    if(in.event()!=null && in.event().english()&&presentation.unified()&&clean(in.presentation().unifiedTitle()).isEmpty())
+      presentation=new Presentation(presentation.currency(),presentation.exchangeRate(),true,"Full service");
     CommercialPresentation.calculate(items,vat,advance,presentation);
-    String sales=clean(in.salesperson());
-    if(total.commission()>0&&sales.isBlank())throw new IllegalArgumentException("Identifica al beneficiario de la comisión");
+    String sales=old==null?"":clean(old.salesperson());
+    
     int validity=in.validityDays()==null?conf.validityDays():in.validityDays();
     if(validity<1||validity>365)throw new IllegalArgumentException("Vigencia: de 1 a 365 días");
     if(in.event()==null||clean(in.event().name()).isBlank())throw new IllegalArgumentException("Nombre del evento o proyecto obligatorio");
@@ -40,7 +42,7 @@ class QuoteService {
     var now=Instant.now();
     var link=revision?new Revision(source.id(),source.number(),source.revision()==null?source.id():source.revision().rootId()):null;
     return quotes.save(new Quote(null,null,source.client(),source.event(),source.introduction(),List.copyOf(source.items()),
-      source.salesperson(),source.vatRate(),source.advanceRate(),source.validityDays(),source.terms(),source.totals(),
+      revision?source.salesperson():"",source.vatRate(),source.advanceRate(),source.validityDays(),source.terms(),source.totals(),
       Status.DRAFT,source.totals().commission()==0?CommissionStatus.NONE:CommissionStatus.PROJECTED,user,user,now,now,null,
       List.of(new Audit(now,user,(revision?"Revisión de ":"Duplicada de ")+(source.number()==null?"borrador "+source.id():"COT-"+source.number()))),
       null,source.presentation(),link));
@@ -48,7 +50,7 @@ class QuoteService {
   synchronized Quote issue(String id,String user){
     Quote q=find(id);
     if(q.status()!=Status.DRAFT) return q;
-    Settings s=config(); long num=seq.next();
+    Settings s=config(); Object num=q.revision()==null?seq.next():seq.revision(find(q.revision().rootId()).number());
     var company=new CompanySnapshot(s.companyName(),s.companyTaxId(),s.email(),s.phone(),s.address());
     return quotes.save(copy(q,num,Status.PENDING,q.commissionStatus(),company,user,"Emitida"));
   }
@@ -75,8 +77,9 @@ class QuoteService {
     if(q.commissionStatus()==CommissionStatus.PAID&&target!=CommissionStatus.PAID)throw new IllegalArgumentException("No se revierte una comisión pagada en esta versión");
     return quotes.save(copy(q,q.number(),q.status(),target,q.company(),user,"Comisión: "+target));
   }
-  Quote copy(Quote q,Long num,Status status,CommissionStatus commission,CompanySnapshot company,String user,String action){
-    return new Quote(q.id(),num,q.client(),q.event(),q.introduction(),q.items(),q.salesperson(),q.vatRate(),q.advanceRate(),q.validityDays(),q.terms(),q.totals(),status,commission,q.createdBy(),user,q.createdAt(),Instant.now(),q.issuedAt()==null && num!=null?Instant.now():q.issuedAt(),audit(q,user,action),company,q.presentation(),q.revision());
+  Quote copy(Quote q,Object num,Status status,CommissionStatus commission,CompanySnapshot company,String user,String action){
+    Event event=q.event();if(q.status()==Status.DRAFT&&event.language()==null) event=new Event(event.name(),event.venue(),event.city(),event.date(),event.setupDate(),"es");
+    return new Quote(q.id(),num,q.client(),event,q.introduction(),q.items(),q.salesperson(),q.vatRate(),q.advanceRate(),q.validityDays(),q.terms(),q.totals(),status,commission,q.createdBy(),user,q.createdAt(),Instant.now(),q.issuedAt()==null && num!=null?Instant.now():q.issuedAt(),audit(q,user,action),company,q.presentation(),q.revision());
   }
   static List<Audit> audit(Quote q,String user,String action){var list=new ArrayList<Audit>();if(q!=null)list.addAll(q.audit());list.add(new Audit(Instant.now(),user,action));return List.copyOf(list);}
   static String clean(String value){return value==null?"":value.trim();}

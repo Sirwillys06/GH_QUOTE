@@ -1,0 +1,6 @@
+{
+  "provider": "java",
+  "packages": { "node": "22" },
+  "buildAptPackages": ["fontconfig", "fonts-dejavu-core"],
+  "deploy": { "aptPackages": ["fontconfig", "fonts-dejavu-core"] }
+}

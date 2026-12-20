@@ -33,35 +33,6 @@ class ProductivityController {
     var item=QuoteCalculator.item(new ItemInput(in.description(),1,in.baseUnitPrice(),"0"));
     return new CatalogItem(id,name,category,item.description(),item.baseUnitPrice(),Instant.now());
   }
-  @GetMapping("/quotes/{id}/renders") java.util.List<RenderInfo> list(@PathVariable String id){
-    service.find(id);return renders.findByQuoteIdOrderByCreatedAtAsc(id).stream().map(ProductivityController::info).toList();
-  }
-  @PostMapping("/quotes/{id}/renders") RenderInfo upload(@PathVariable String id,@RequestParam MultipartFile file,@RequestParam String title) throws IOException{
-    synchronized(service){
-      draft(id);
-      if(renders.countByQuoteId(id)>=4)throw new IllegalArgumentException("Máximo 4 renders por cotización");
-      String label=QuoteService.clean(title);
-      if(label.isBlank()||label.length()>120)throw new IllegalArgumentException("Título obligatorio (máx. 120 caracteres)");
-      if(file.isEmpty()||file.getSize()>5_000_000)throw new IllegalArgumentException("Imagen PNG o JPEG de máximo 5 MB");
-      try(var stream=file.getInputStream()){
-        var image=normalize(stream);
-        return info(renders.save(new QuoteRender(null,id,label,image.jpeg(),image.width(),image.height(),Instant.now())));
-      }
-    }
-  }
-  @GetMapping(value="/quotes/{id}/renders/{imageId}",produces=MediaType.IMAGE_JPEG_VALUE)
-  ResponseEntity<byte[]> image(@PathVariable String id,@PathVariable String imageId){
-    var image=owned(id,imageId);
-    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(image.jpeg());
-  }
-  @DeleteMapping("/quotes/{id}/renders/{imageId}") @ResponseStatus(HttpStatus.NO_CONTENT)
-  void delete(@PathVariable String id,@PathVariable String imageId){synchronized(service){draft(id);renders.delete(owned(id,imageId));}}
-  private QuoteRender owned(String id,String imageId){
-    service.find(id);
-    return renders.findById(imageId).filter(r->r.quoteId().equals(id)).orElseThrow(()->new NoSuchElementException("Render no encontrado"));
-  }
-  private void draft(String id){if(service.find(id).status()!=Status.DRAFT)throw new IllegalArgumentException("Solo se pueden modificar renders de un borrador");}
-  static RenderInfo info(QuoteRender r){return new RenderInfo(r.id(),r.title(),r.width(),r.height());}
   record Normalized(byte[] jpeg,int width,int height){}
   static Normalized normalize(InputStream source) throws IOException {
     try(ImageInputStream in=ImageIO.createImageInputStream(source)){

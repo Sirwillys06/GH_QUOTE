@@ -1,0 +1,15 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "builder": "RAILPACK",
+    "buildCommand": "sh railway-build.sh"
+  },
+  "deploy": {
+    "startCommand": "java -Djava.awt.headless=true -jar target/gh-quote.jar --server.address=0.0.0.0 --server.servlet.session.cookie.secure=true --server.forward-headers-strategy=framework",
+    "healthcheckPath": "/health",
+    "healthcheckTimeout": 180,
+    "restartPolicyType": "ON_FAILURE",
+    "restartPolicyMaxRetries": 3,
+    "numReplicas": 1
+  }
+}

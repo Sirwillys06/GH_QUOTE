@@ -43,13 +43,23 @@ class PdfService {
   byte[] create(Quote q) {return create(q,List.of());}
   byte[] create(Quote q,List<QuoteRender> renders) {
     if(q.status()==Status.DRAFT||q.number()==null||q.company()==null)throw new IllegalArgumentException("Emite la cotización antes de descargar");
+    return render(q,renders,false);
+  }
+  byte[] preview(Quote q, Settings settings,List<QuoteRender> renders){
+    if(q.status()!=Status.DRAFT)throw new IllegalArgumentException("Abre el PDF emitido desde el historial");
+    var snapshot=new CompanySnapshot(settings.companyName(),settings.companyTaxId(),settings.email(),settings.phone(),settings.address());
+    var sample=new Quote(q.id(),null,q.client(),q.event(),q.introduction(),q.items(),q.salesperson(),q.vatRate(),q.advanceRate(),q.validityDays(),q.terms(),q.totals(),Status.DRAFT,q.commissionStatus(),q.createdBy(),q.updatedBy(),q.createdAt(),q.updatedAt(),Instant.now(),q.audit(),snapshot,q.presentation(),q.revision());
+    return render(sample,renders,true);
+  }
+  private byte[] render(Quote q,List<QuoteRender> renders,boolean draft){
     var c=q.company(); var t=CommercialPresentation.calculate(q.items(),q.vatRate(),q.advanceRate(),q.presentation());
+    boolean en=q.event().english();
     String currency=t.options().currency();
     StringBuilder b=new StringBuilder("""
       <html xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="UTF-8"/><style>
       @page {size:Legal;margin:17mm 15mm 18mm;
         @top-left {content:"GH STAND  /  COTIZACIÓN";font:8pt sans-serif;color:#6c6863;}
-        @top-right {content:"N.º """ ).append(q.number()).append("""
+        @top-right {content:"N.º """ ).append(draft?"BORRADOR":q.number()).append("""
       ";font:8pt sans-serif;color:#6c6863;}
         @bottom-left {content:"www.ghstand.com.co";font:8pt sans-serif;color:#6c6863;}
         @bottom-right {content:"Página " counter(page) " de " counter(pages);font:8pt sans-serif;color:#6c6863;}
@@ -101,39 +111,45 @@ class PdfService {
       .render-page {page-break-before:always;text-align:center;} .render-page img {margin-top:18pt;}
       </style></head><body>
       """);
+    if(en){
+      String css=b.toString().replace("COTIZACIÓN","QUOTATION").replace("N.º","No.").replace("BORRADOR","DRAFT").replace("Página ","Page ").replace(" de "," of ");
+      b.setLength(0);b.append(css);
+    }
+    if(draft)b.append((en?"<p style='background:#fff0b9;text-align:center;font-weight:bold;padding:5pt;margin-bottom:8pt'>DRAFT · NOT ISSUED</p>":"<p style='background:#fff0b9;text-align:center;font-weight:bold;padding:5pt;margin-bottom:8pt'>BORRADOR · PENDIENTE DE EMISIÓN</p>"));
     String image=logo();
     b.append("<table class='mast'><tr><td>");
     if(present(image))b.append("<img class='logo' src='").append(image).append("' alt='GH STAND'/>");
     else b.append("<strong>").append(escape(c.companyName())).append("</strong>");
-    b.append("</td><td class='mast-title'><span class='slogan'>¡SOLUCIONES QUE IMPACTAN!</span></td></tr></table>");
-    b.append("<table class='info'><tbody><tr><td class='buyer'><span class='label'>Presupuesto para</span><p><strong>").append(escape(q.client().name())).append("</strong></p>");
-    if(present(q.client().taxId()))b.append("<p>NIT / ID: ").append(escape(q.client().taxId())).append("</p>");
+    b.append((en?"</td><td class='mast-title'><span class='slogan'>SOLUTIONS THAT MAKE AN IMPACT!</span></td></tr></table>":"</td><td class='mast-title'><span class='slogan'>¡SOLUCIONES QUE IMPACTAN!</span></td></tr></table>"));
+    b.append((en?"<table class='info'><tbody><tr><td class='buyer'><span class='label'>Prepared for</span><p><strong>":"<table class='info'><tbody><tr><td class='buyer'><span class='label'>Presupuesto para</span><p><strong>")).append(escape(q.client().name())).append("</strong></p>");
+    if(present(q.client().taxId()))b.append((en?"<p>Tax ID: ":"<p>NIT / ID: ")).append(escape(q.client().taxId())).append("</p>");
     if(present(q.client().phone()))b.append("<p>").append(escape(q.client().phone())).append("</p>");
     b.append("</td><td><table class='meta'><colgroup><col width='53%'/><col width='47%'/></colgroup>");
     String date=(q.issuedAt()==null?q.createdAt():q.issuedAt()).atZone(ZoneId.of("America/Bogota")).toLocalDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-    b.append(meta("Fecha:",date)).append(meta("Cotización #:",String.valueOf(q.number())));
-    if(q.revision()!=null)b.append(meta("Revisión de:","COT-"+q.revision().parentNumber()));
-    if(present(q.client().email()))b.append(meta("Correo:",q.client().email()));
-    b.append(meta("Validez de la cotización:",q.validityDays()+" días")).append("</table></td></tr></tbody></table>");
+    b.append(meta((en?"Date:":"Fecha:"),date)).append(meta((en?"Quote #:":"Cotización #:"),draft?(en?"DRAFT":"BORRADOR"):String.valueOf(q.number())));
+    if(q.revision()!=null && !(q.number() instanceof String))b.append(meta((en?"Revision of:":"Revisión de:"),"COT-"+q.revision().parentNumber()));
+    if(present(q.client().email()))b.append(meta((en?"Email:":"Correo:"),q.client().email()));
+    b.append(meta((en?"Valid for:":"Validez de la cotización:"),q.validityDays()+(en?" days":" días"))).append("</table></td></tr></tbody></table>");
     if(present(q.introduction()))b.append("<p class='intro'>").append(escape(q.introduction())).append("</p>");
     b.append("<div class='event'>");
-    b.append("<p><span class='label'>Fecha del evento: </span>").append(q.event().date()==null?"Por confirmar":q.event().date().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))).append("</p>");
+    b.append((en?"<p><span class='label'>Event date: </span>":"<p><span class='label'>Fecha del evento: </span>")).append(q.event().date()==null?(en?"To be confirmed":"Por confirmar"):q.event().date().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))).append("</p>");
+    if(q.event().setupDate()!=null)b.append(en?"<p><span class='label'>Setup date: </span>":"<p><span class='label'>Fecha de montaje: </span>").append(q.event().setupDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))).append("</p>");
     if(present(q.event().venue())||present(q.event().city())){
       b.append("<p>");
-      if(present(q.event().venue()))b.append("<span class='label'>Lugar: </span>").append(escape(q.event().venue()));
-      if(present(q.event().venue())&&present(q.event().city()))b.append(" &#160; / &#160; ");
-      if(present(q.event().city()))b.append("<span class='label'>Ciudad: </span>").append(escape(q.event().city()));
+    if(present(q.event().venue()))b.append((en?"<span class='label'>Venue: </span>":"<span class='label'>Lugar: </span>")).append(escape(q.event().venue()));
+    if(present(q.event().venue())&&present(q.event().city()))b.append(" &#160; / &#160; ");
+      if(present(q.event().city()))b.append((en?"<span class='label'>City: </span>":"<span class='label'>Ciudad: </span>")).append(escape(q.event().city()));
       b.append("</p>");
     }
-    if(present(q.event().name()))b.append("<p><span class='label'>Evento: </span>").append(escape(q.event().name())).append("</p>");
-    b.append("</div><div class='currency'>Moneda: ").append(currency.equals("USD")?"USD · Dólares estadounidenses":"COP · Pesos colombianos").append("</div>");
-    b.append("<table class='items'><colgroup><col width='8%'/><col width='60%'/><col width='16%'/><col width='16%'/></colgroup><thead><tr><th>CANT.</th><th>DESCRIPCIÓN</th><th>Vr. UNITARIO</th><th>Vr. TOTAL</th></tr></thead><tbody>");
+    if(present(q.event().name()))b.append((en?"<p><span class='label'>Event: </span>":"<p><span class='label'>Evento: </span>")).append(escape(q.event().name())).append("</p>");
+    b.append((en?"</div><div class='currency'>Currency: ":"</div><div class='currency'>Moneda: ")).append(currency.equals("USD")?(en?"USD · US dollars":"USD · Dólares estadounidenses"):(en?"COP · Colombian pesos":"COP · Pesos colombianos")).append("</div>");
+    b.append((en?"<table class='items'><colgroup><col width='8%'/><col width='60%'/><col width='16%'/><col width='16%'/></colgroup><thead><tr><th>QTY</th><th>DESCRIPTION</th><th>UNIT PRICE</th><th>AMOUNT</th></tr></thead><tbody>":"<table class='items'><colgroup><col width='8%'/><col width='60%'/><col width='16%'/><col width='16%'/></colgroup><thead><tr><th>CANT.</th><th>DESCRIPCIÓN</th><th>Vr. UNITARIO</th><th>Vr. TOTAL</th></tr></thead><tbody>"));
     int index=0;
     for(var i:t.rows()){
       List<String> pieces=chunks(i.description());boolean first=true;
       for(String piece:pieces){
         b.append("<tr class='").append(index%2==1?"alt ":"").append(t.options().unified()?"bundle-part ":"").append(first?"":"cont").append("'><td class='qty'>").append(first?String.valueOf(i.quantity()):"").append("</td><td class='desc'>");
-        if(!first)b.append("<span class='continued'>Continuación</span>");
+        if(!first)b.append((en?"<span class='continued'>Continued</span>":"<span class='continued'>Continuación</span>"));
         if(t.options().unified()&&first)b.append("<strong>").append(escape(piece)).append("</strong>");else b.append(escape(piece));
         b.append("</td><td class='number'>").append(first?t.money(i.unit()):"").append("</td><td class='number'>").append(first?t.money(i.total()):"").append("</td></tr>");
         first=false;
@@ -151,12 +167,12 @@ class PdfService {
       }
     }
     b.append("</tbody></table>");
-    b.append("<table class='summary'><tbody><tr><td class='summary-left'><p class='payment'><span class='label'>Forma de pago: </span>").append(percent(q.advanceRate())).append(" anticipo y saldo contra entrega.</p></td><td class='summary-right'><table class='price'><colgroup><col width='50%'/><col width='50%'/></colgroup>");
-    b.append(row("SUBTOTAL",t.money(t.subtotal()),false)).append(row("IVA "+percent(q.vatRate()),t.money(t.vat()),false)).append(row("TOTAL",t.money(t.total()),true)).append("</table></td></tr></tbody></table>");
-    if(present(q.terms())){b.append("<div class='terms-block").append(q.terms().length()<=1800?" keep-terms":"").append("'><h2>Condiciones comerciales · Términos generales del servicio</h2><div class='terms'>");
+    b.append((en?"<table class='summary'><tbody><tr><td class='summary-left'><p class='payment'><span class='label'>Payment terms: </span>":"<table class='summary'><tbody><tr><td class='summary-left'><p class='payment'><span class='label'>Forma de pago: </span>")).append(percent(q.advanceRate())).append((en?" advance payment and balance due upon delivery.</p></td><td class='summary-right'><table class='price'><colgroup><col width='50%'/><col width='50%'/></colgroup>":" anticipo y saldo contra entrega.</p></td><td class='summary-right'><table class='price'><colgroup><col width='50%'/><col width='50%'/></colgroup>"));
+    b.append(row("SUBTOTAL",t.money(t.subtotal()),false)).append(row((en?"VAT ":"IVA ")+percent(q.vatRate()),t.money(t.vat()),false)).append(row("TOTAL",t.money(t.total()),true)).append("</table></td></tr></tbody></table>");
+    if(present(q.terms())){b.append("<div class='terms-block").append(q.terms().length()<=1800?" keep-terms":"").append((en?"'><h2>General terms and conditions</h2><div class='terms'>":"'><h2>Condiciones comerciales · Términos generales del servicio</h2><div class='terms'>"));
       for(String line:q.terms().split("\\R",-1)){if(line.isBlank())b.append("<p>&#160;</p>");else b.append("<p>").append(escape(line)).append("</p>");}b.append("</div></div>");}
-    b.append("<div class='contact'><p class='thanks'>Gracias por hacer negocios con nosotros</p><div class='contact-band'><p><strong>").append(escape(c.companyName())).append("</strong>");
-    if(present(c.companyTaxId()))b.append(" · NIT / ID: ").append(escape(c.companyTaxId()));
+    b.append((en?"<div class='contact'><p class='thanks'>Thank you for your business</p><div class='contact-band'><p><strong>":"<div class='contact'><p class='thanks'>Gracias por hacer negocios con nosotros</p><div class='contact-band'><p><strong>")).append(escape(c.companyName())).append("</strong>");
+    if(present(c.companyTaxId()))b.append((en?" · Tax ID: ":" · NIT / ID: ")).append(escape(c.companyTaxId()));
     if(present(c.address()))b.append(" · ").append(escape(c.address()));
     b.append("</p><p>www.ghstand.com.co");
     if(present(c.email()))b.append(" · ").append(escape(c.email()));
@@ -166,7 +182,7 @@ class PdfService {
     for(var render:renders){
       double scale=Math.min(515.0/render.width(),760.0/render.height());
       int width=Math.max(1,(int)(render.width()*scale)),height=Math.max(1,(int)(render.height()*scale));
-      b.append("<div class='render-page'><h2>Anexo visual</h2><p>").append(escape(render.title())).append("</p><img alt='Render del proyecto' style='width:").append(width).append("pt;height:").append(height).append("pt' src='data:image/jpeg;base64,").append(Base64.getEncoder().encodeToString(render.jpeg())).append("'/></div>");
+      b.append((en?"<div class='render-page'><h2>Visual appendix</h2><p>":"<div class='render-page'><h2>Anexo visual</h2><p>")).append(escape(render.title())).append("</p><img alt='Render del proyecto' style='width:").append(width).append("pt;height:").append(height).append("pt' src='data:image/jpeg;base64,").append(Base64.getEncoder().encodeToString(render.jpeg())).append("'/></div>");
     }
     b.append("</body></html>");
     try(ByteArrayOutputStream out=new ByteArrayOutputStream()){
